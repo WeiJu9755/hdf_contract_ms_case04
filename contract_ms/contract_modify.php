@@ -97,6 +97,7 @@ function SaveValue($aFormValues){
 		$ERP_no						= trim($aFormValues['ERP_no']);
 		$buildings_contract			= trim($aFormValues['buildings_contract']);
 		$buildings_contract2		= trim($aFormValues['buildings_contract2']);
+		$renovation_scope			= trim($aFormValues['renovation_scope']);
 		$std_layer_floor	    	= trim($aFormValues['std_layer_floor']);
 		$roof_protrusion_floor 	= trim($aFormValues['roof_protrusion_floor']);
 		$total_contract_amt 		= trim($aFormValues['total_contract_amt']);
@@ -127,6 +128,7 @@ function SaveValue($aFormValues){
 				,ERP_no						= '$ERP_no'
 				,buildings_contract			= '$buildings_contract'
 				,buildings_contract2		= '$buildings_contract2'
+				,renovation_scope			= '$renovation_scope'
 				,std_layer_floor	    	= '$std_layer_floor'
 				,roof_protrusion_floor 		= '$roof_protrusion_floor'
 				,total_contract_amt			= '$total_contract_amt'
@@ -245,6 +247,7 @@ if ($total > 0) {
 	$ERP_no = $row['ERP_no'];
 	$buildings_contract = $row['buildings_contract'];
 	$buildings_contract2 = $row['buildings_contract2'];
+	$renovation_scope = $row['renovation_scope'];
 	$std_layer_floor = $row['std_layer_floor'];
 	$roof_protrusion_floor = $row['roof_protrusion_floor'];
 	$total_contract_amt = $row['total_contract_amt'];
@@ -581,6 +584,12 @@ $style_css
 						<div class="field_div2">
 							<input type="text" class="inputtext" id="buildings_contract" name="buildings_contract" size="20" maxlength="160" style="width:100%;max-width:450px;" value="$buildings_contract" onchange="setEdit();"/>
 						</div> 
+					</div>
+					<div>
+						<div class="field_div1">翻修範圍:</div>
+						<div class="field_div2">
+							<textarea class="inputtext" id="renovation_scope" name="renovation_scope" rows="4" style="width:100%;max-width:450px;" oninput="setEdit();">$renovation_scope</textarea>
+						</div>
 					</div>
 					<div>
 						<div class="field_div1">合約總價(含稅) : </div> 
