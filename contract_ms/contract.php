@@ -79,12 +79,14 @@ function returnValue($auto_seq){
 	$Qry="SELECT 
 			a.auto_seq,
 			MIN(b.actual_entry_date) AS earliest_entry_date,
-			MAX(b.actual_completion_date) AS latest_completion_date
+			MAX(b.actual_completion_date) AS latest_completion_date,
+			a.ContractingModel,
+			a.actual_completion_date AS case_actual_completion_date
 		FROM CaseManagement a
 		LEFT JOIN overview_building b 
 			ON b.case_id = a.case_id
 		WHERE a.auto_seq = '$auto_seq'
-		GROUP BY a.auto_seq;";
+		GROUP BY a.auto_seq, a.ContractingModel, a.actual_completion_date;";
 	$mDB->query($Qry);
 	if ($mDB->rowCount() > 0) {
 		while ($row = $mDB->fetchRow(2)) {
@@ -95,6 +97,13 @@ function returnValue($auto_seq){
 		$latest_completion_date = ($row['latest_completion_date'] === "0000-00-00" || $row['latest_completion_date'] === "" || is_null($row['latest_completion_date']))
 			? ""
 			: $row['latest_completion_date'];
+
+		// 翻修(PS)-整備.利舊.設計、租賃(RH)、材料買賣(BH)：以合約上輸入的實際完成日為準
+		if (in_array(trim((string)$row['ContractingModel']), array('翻修(PS)-整備.利舊.設計', '租賃(RH)', '材料買賣(BH)'), true)) {
+			$case_actual_completion_date = $row['case_actual_completion_date'];
+			if (!($case_actual_completion_date === "0000-00-00" || $case_actual_completion_date === "" || is_null($case_actual_completion_date)))
+				$latest_completion_date = $case_actual_completion_date;
+		}
 	}
 	}
 	

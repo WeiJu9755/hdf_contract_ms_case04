@@ -16,6 +16,12 @@ $detect = new Mobile_Detect;
 //連結資料
 @include_once("/website/class/".$site_db."_info_class.php");
 
+// 可直接在合約輸入「實際完成日」的承攬模式（其餘模式由各棟別的實際完成日判斷）
+function canInputActualCompletionDate($ContractingModel){
+	$allowModels = array('翻修(PS)-整備.利舊.設計', '租賃(RH)', '材料買賣(BH)');
+	return in_array(trim((string)$ContractingModel), $allowModels, true);
+}
+
 /* 使用xajax */
 @include_once '/website/xajax/xajax_core/xajax.inc.php';
 $xajax = new xajax();
@@ -29,14 +35,24 @@ function processform($aFormValues){
 	$auto_seq			= trim($aFormValues['auto_seq']);
 	$status1				= trim($aFormValues['status1']);
 
-	// 案件狀態為「已完工」時，確認每一棟都已填寫實際完成日。
+	// 案件狀態為「已完工」時，確認實際完成日已填寫。
 	if ($status1 == '已完工') {
 		$mDB = new MywebDB();
-		$Qry = "SELECT case_id FROM CaseManagement WHERE auto_seq = '$auto_seq'";
+		$Qry = "SELECT case_id, ContractingModel FROM CaseManagement WHERE auto_seq = '$auto_seq'";
 		$mDB->query($Qry);
 		$caseRow = $mDB->fetchRow(2);
 
-		if ($caseRow) {
+		if ($caseRow && canInputActualCompletionDate($caseRow['ContractingModel'])) {
+			// 翻修(PS)-整備.利舊.設計、租賃(RH)、材料買賣(BH)：檢查合約上的實際完成日
+			$actual_completion_date = trim($aFormValues['actual_completion_date']);
+			if ($actual_completion_date == '' || $actual_completion_date == '0000-00-00') {
+				$mDB->remove();
+				$message = "目前無法將案件狀態設為「已完工」。\n\n請先填寫「實際完工日期」後，再重新存檔。";
+				$objResponse->script("alert(" . json_encode($message) . ");");
+				return $objResponse;
+			}
+		} else if ($caseRow) {
+			// 其餘承攬模式：確認每一棟都已填寫實際完成日
 			$case_id = $caseRow['case_id'];
 			$Qry = "SELECT building, actual_completion_date
 					FROM overview_building
@@ -104,7 +120,9 @@ function SaveValue($aFormValues){
 		$actual_entry_date 			= trim($aFormValues['actual_entry_date']);
 		$completion_date 			= trim($aFormValues['completion_date']);
 		$estimated_arrival_date 	= trim($aFormValues['estimated_arrival_date']);
-		$actual_completion_date 	= trim($aFormValues['actual_completion_date']);
+		// 只有可輸入實際完成日的承攬模式才會送出此欄位；未送出時保留原值，不清空
+		$has_actual_completion_date = array_key_exists('actual_completion_date', $aFormValues);
+		$actual_completion_date 	= $has_actual_completion_date ? trim($aFormValues['actual_completion_date']) : '';
 		$advance_payment1			= trim($aFormValues['advance_payment1']);
 		$estimated_payment_date1 	= trim($aFormValues['estimated_payment_date1']);
 		$request_date1				= trim($aFormValues['request_date1']);
@@ -121,6 +139,10 @@ function SaveValue($aFormValues){
 		$mDB = "";
 		$mDB = new MywebDB();
 
+		$actual_completion_date_sql = $has_actual_completion_date
+			? ",actual_completion_date		= '$actual_completion_date'"
+			: "";
+
 		$Qry="UPDATE CaseManagement set
 				 status1					= '$status1'
 				,status2					= '$status2'
@@ -135,7 +157,7 @@ function SaveValue($aFormValues){
 				,actual_entry_date			= '$actual_entry_date'
 				,completion_date			= '$completion_date'
 				,estimated_arrival_date		= '$estimated_arrival_date'
-				,actual_completion_date		= '$actual_completion_date'
+				$actual_completion_date_sql
 				,advance_payment1			= '$advance_payment1'
 				,estimated_payment_date1 	= '$estimated_payment_date1'
 				,request_date1				= '$request_date1'
@@ -392,6 +414,34 @@ EOT;
 
 }
 
+
+// 承攬模式為 翻修(PS)-整備.利舊.設計、租賃(RH)、材料買賣(BH) 時，才可輸入實際完工日期
+$show_actual_completion_date = "";
+if (canInputActualCompletionDate($ContractingModel)) {
+	if ($actual_completion_date == '0000-00-00')
+		$actual_completion_date = "";
+
+$show_actual_completion_date=<<<EOT
+					<div>
+						<div class="field_div1">實際完工日期:</div> 
+						<div class="field_div2">
+							<div class="input-group" id="actual_completion_date" style="width:100%;max-width:250px;">
+								<input type="text" class="form-control" name="actual_completion_date" placeholder="請輸入實際完工日期" aria-describedby="actual_completion_date" value="$actual_completion_date">
+								<button class="btn btn-outline-secondary input-group-append input-group-addon" type="button" data-target="#actual_completion_date" data-toggle="datetimepicker"><i class="bi bi-calendar"></i></button>
+							</div>
+							<script type="text/javascript">
+								$(function () {
+									$('#actual_completion_date').datetimepicker({
+										locale: 'zh-tw'
+										,format:"YYYY-MM-DD"
+										,allowInputToggle: true
+									});
+								});
+							</script>
+						</div> 
+					</div>
+EOT;
+}
 
 $show_center=<<<EOT
 
@@ -651,24 +701,7 @@ $style_css
 							</script>
 						</div> 
 					</div>
-					<!--<div>
-						<div class="field_div1">實際完工日期:</div> 
-						<div class="field_div2">
-							<div class="input-group" id="actual_completion_date" style="width:100%;max-width:250px;">
-								<input type="text" class="form-control" name="actual_completion_date" placeholder="請輸入實際完工日期" aria-describedby="actual_completion_date" value="$actual_completion_date">
-								<button class="btn btn-outline-secondary input-group-append input-group-addon" type="button" data-target="#actual_completion_date" data-toggle="datetimepicker"><i class="bi bi-calendar"></i></button>
-							</div>
-							<script type="text/javascript">
-								$(function () {
-									$('#actual_completion_date').datetimepicker({
-										locale: 'zh-tw'
-										,format:"YYYY-MM-DD"
-										,allowInputToggle: true
-									});
-								});
-							</script>
-						</div> 
-					</div>-->
+					$show_actual_completion_date
 					<div>
 						<div class="field_div1">第一期預收款請款方式:</div> 
 						<div class="field_div2">
